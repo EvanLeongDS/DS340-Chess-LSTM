@@ -1,0 +1,13 @@
+torch
+python-chess
+zstandard
+numpy
+pandas
+pyarrow
+matplotlib
+pyyaml
+tqdm
+requests
+scikit-learn
+pytest
+tabulate

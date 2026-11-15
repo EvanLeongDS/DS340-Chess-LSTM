@@ -218,3 +218,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project artifacts
+data/
+runs/
+figures/
+*.zst
+*.npz
+*.pt
+runs_smoke/
+figures_smoke/
+logs/*
+!logs/.gitkeep
+data
+runs
+figures

@@ -1,0 +1,6 @@
+name: board_mlp
+data: {root: data/processed, band: "1200"}
+model: {type: board_mlp, hidden: 1024, layers: 2, dropout: 0.1}
+batch: {size: 2048}
+optim: {lr: 1.0e-3}
+epochs: 10

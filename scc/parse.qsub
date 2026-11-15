@@ -1,0 +1,36 @@
+#!/bin/bash -l
+# Download and parse Lichess months (CPU only).
+#   qsub -P <project> scc/parse.qsub 2017-04 2017-05
+# All months except the last feed the 1200/2200 train/val/test splits (games accumulate
+# across months until each band has 300k training games). The last month gives the
+# mixed-rating test set for Experiment 2.
+# In the 2017-04 sample about 1.8% of games fell in the 1200 band and 0.7% in the 2200 band,
+# so 300k games in the 2200 band needs roughly 40M games read: several 2017 months, or one
+# larger later month. Check the job log for the per-band counts and add months if short.
+#$ -N chess_parse
+#$ -l h_rt=12:00:00
+#$ -pe omp 16
+#$ -cwd
+#$ -j y
+#$ -o logs/
+source scc/env.sh
+set -e
+MONTHS=("$@")
+LAST=${MONTHS[-1]}
+for M in "${MONTHS[@]}"; do
+  python -m chesslstm.data.download $M --out data/raw
+done
+for M in "${MONTHS[@]}"; do
+  if [ "$M" != "$LAST" ] || [ ${#MONTHS[@]} -eq 1 ]; then
+    python -m chesslstm.data.parse data/raw/lichess_db_standard_rated_$M.pgn.zst --out data/processed \
+      --band 1200:1100:1299 --band 2200:2100:2299 --max-train-games 300000 --workers $NSLOTS
+  fi
+done
+python -m chesslstm.data.parse data/raw/lichess_db_standard_rated_$LAST.pgn.zst --out data/processed \
+  --mixed mixed:1000:2500:100:2000 --workers $NSLOTS
+for B in 1200 2200; do
+  for S in val test; do
+    python -m chesslstm.data.features data/processed/$B/$S --book-from data/processed/$B/train --workers $NSLOTS
+  done
+done
+python -m chesslstm.data.features data/processed/mixed/test --book-from data/processed/1200/train --workers $NSLOTS

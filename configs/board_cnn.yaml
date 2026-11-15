@@ -1,0 +1,6 @@
+name: board_cnn
+data: {root: data/processed, band: "1200"}
+model: {type: board_cnn, channels: 128, blocks: 6, head_channels: 32}
+batch: {size: 2048}
+optim: {lr: 1.0e-3}
+epochs: 10

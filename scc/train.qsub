@@ -1,0 +1,24 @@
+#!/bin/bash -l
+# Train one model, then score it on the test split.
+#   qsub -P <project> scc/train.qsub configs/lstm.yaml
+#   qsub -P <project> scc/train.qsub configs/hybrid.yaml --set batch.context_k=8 --set name=hybrid_k8
+# Resubmitting the same command resumes from the last finished epoch.
+#$ -N chess_train
+#$ -l h_rt=12:00:00
+#$ -l gpus=1
+#$ -l gpu_c=7.0
+#$ -pe omp 8
+#$ -cwd
+#$ -j y
+#$ -o logs/
+source scc/env.sh
+set -e
+python -m chesslstm.train "$@"
+NAME=$(python - "$@" <<'PY'
+import sys
+from chesslstm.train import load_config
+args = sys.argv[1:]
+print(load_config(args[0], [args[i + 1] for i, a in enumerate(args) if a == "--set"])["name"])
+PY
+)
+python -m chesslstm.eval.predict --run runs/$NAME --split test

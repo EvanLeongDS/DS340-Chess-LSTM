@@ -1,0 +1,6 @@
+name: gru
+data: {root: data/processed, band: "1200"}
+model: {type: gru, emb: 256, hidden: 600, layers: 2, dropout: 0.2}
+batch: {size: 128}
+optim: {lr: 1.0e-3}
+epochs: 10
