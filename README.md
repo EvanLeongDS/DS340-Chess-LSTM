@@ -19,7 +19,7 @@ python scripts/smoke.py              # end-to-end check on a few thousand games 
 ## Running on BU SCC
 
 ```bash
-# once, on a login node, from the repo root (project space is set in scc/env.sh)
+# once, on a login node, from the repo root (project space is set in scc/config.sh)
 bash scc/setup.sh
 
 # download + parse + slice features (CPU job). Last month listed becomes the mixed-rating test set.

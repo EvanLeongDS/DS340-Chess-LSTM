@@ -2,10 +2,9 @@
 # One-time setup on an SCC login node, run from the repo root:  bash scc/setup.sh
 # Creates the virtual environment on project space and installs everything.
 set -e
-export PROJ=${PROJ:-$(grep -oP '(?<=PROJ:-)[^}]+' scc/env.sh)}
-PYTHON_MODULE=${PYTHON_MODULE:-$(grep -oP '(?<=PYTHON_MODULE:-)[^}]+' scc/env.sh)}
+source scc/config.sh
 if [ ! -d "$(dirname "$PROJ")" ]; then
-  echo "$(dirname "$PROJ") does not exist. Check the project name in scc/env.sh." >&2; exit 1
+  echo "$(dirname "$PROJ") does not exist. Check PROJ in scc/config.sh." >&2; exit 1
 fi
 mkdir -p "$PROJ"
 touch "$PROJ/.write_test" && rm "$PROJ/.write_test"     # fails here if you cannot write to project space
