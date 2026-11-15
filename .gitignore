@@ -219,17 +219,14 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Project artifacts
-data/
-runs/
-figures/
+# Project artifacts (leading slash = repo root only, so src/chesslstm/data is NOT ignored)
+/data
+/runs
+/figures
+/runs_smoke
+/figures_smoke
 *.zst
 *.npz
 *.pt
-runs_smoke/
-figures_smoke/
 logs/*
 !logs/.gitkeep
-data
-runs
-figures
