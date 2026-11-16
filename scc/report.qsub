@@ -1,0 +1,24 @@
+#!/bin/bash -l
+# Experiment 1 report for one band: baselines, headline table, slice figures (CPU only).
+#   qsub -P <project> scc/report.qsub <band> <board-only run> <history run> [more runs...]
+#   qsub -P ds340 scc/report.qsub 1200 board_cnn lstm
+# Every run needs runs/<name>/pred_<band>_test.parquet (training jobs write it when they finish).
+# Output: figures/<band>/ (table.md, table.csv, PNG figures).
+#$ -N chess_report
+#$ -l h_rt=04:00:00
+#$ -pe omp 8
+#$ -cwd
+#$ -j y
+#$ -o logs/
+source scc/env.sh
+set -e
+BAND=${1:?band, e.g. 1200}; REF=${2:?board-only run name}; HIST=${3:?history run name}
+shift
+for B in unigram book; do
+  [ -f runs/baseline_${B}_$BAND/pred_${BAND}_test.parquet ] || python -m chesslstm.eval.predict --baseline $B --band $BAND
+done
+RUNS=(runs/baseline_unigram_$BAND runs/baseline_book_$BAND)
+for R in "$@"; do RUNS+=(runs/$R); done
+python -m chesslstm.eval.report --data data/processed/$BAND/test --runs "${RUNS[@]}" \
+  --reference $REF --history $HIST --out figures/$BAND
+cat figures/$BAND/table.md
