@@ -27,7 +27,7 @@ from ..data.features import legal_mask, load_features
 from ..data.vocab import BOS, PAD, VOCAB_SIZE, WIN
 from ..models.baselines import OpeningBook, Unigram
 from ..models.nets import batch_kind
-from ..train import load_checkpoint
+from ..train import amp_dtype, load_checkpoint
 
 FIELDS = ["rank", "rank_m", "top1_legal", "logp", "logp_m", "entropy_m"]
 
@@ -89,11 +89,11 @@ def shuffle_history(inp: np.ndarray, mode: str, rng: np.random.Generator) -> np.
 def predict_model(model, cfg: dict, store: GameStore, split_dir: Path, device,
                   shuffle: str | None = None, max_positions: int | None = None) -> pd.DataFrame:
     col = Collector(split_dir, device)
-    amp = device.type == "cuda"
+    amp = amp_dtype(device, cfg.get("amp", "auto"))
     k = cfg["batch"]["context_k"]
 
     def run(batch):
-        with torch.autocast(device.type, dtype=torch.bfloat16, enabled=amp):
+        with torch.autocast(device.type, dtype=amp, enabled=amp is not None):
             logits = model(batch["inp"], batch.get("boards"), batch.get("flags"))
         mask = batch["tgt"] != PAD
         col.add(logits[mask], batch["tgt"][mask], batch["pos"][mask].cpu().numpy())

@@ -29,6 +29,7 @@ DEFAULTS = {
     "optim": {"lr": 1e-3, "weight_decay": 0.01, "warmup_steps": 500, "grad_clip": 1.0},
     "epochs": 10, "patience": 2, "seed": 0, "log_every": 100,
     "max_steps_per_epoch": None, "max_val_positions": 200000, "out_root": "runs",
+    "amp": "auto",  # mixed precision: auto | off
 }
 
 
@@ -68,8 +69,20 @@ def load_config(path: str | Path, overrides: list[str] = ()) -> dict:
     return _numbers(cfg)
 
 
-def forward_loss(model, batch, amp: bool):
-    with torch.autocast(batch["inp"].device.type, dtype=torch.bfloat16, enabled=amp):
+def amp_dtype(device, mode: str = "auto"):
+    """Mixed-precision type for this GPU, or None for full precision.
+
+    bfloat16 is only fast on GPUs with compute capability 8+ (A40, A100, L40S...); older
+    ones (V100, P100) emulate it and crawl, so they get float16 with a gradient scaler.
+    """
+    if device.type != "cuda" or mode in ("off", False):  # YAML reads a bare `off` as False
+        return None
+    return torch.bfloat16 if torch.cuda.get_device_capability(device)[0] >= 8 else torch.float16
+
+
+def forward_loss(model, batch, amp):
+    """`amp` is an autocast dtype or None."""
+    with torch.autocast(batch["inp"].device.type, dtype=amp, enabled=amp is not None):
         logits = model(batch["inp"], batch.get("boards"), batch.get("flags"))
     logits = logits.float()
     loss = F.cross_entropy(logits.flatten(0, 1), batch["tgt"].flatten(), ignore_index=PAD, reduction="sum")
@@ -95,7 +108,8 @@ def evaluate(model, store, kind, cfg, device, amp) -> dict:
 def train(cfg: dict) -> Path:
     torch.manual_seed(cfg["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    amp = device.type == "cuda"
+    amp = amp_dtype(device, cfg["amp"])
+    scaler = torch.amp.GradScaler(enabled=amp is torch.float16)
     out = Path(cfg["out_root"]) / cfg["name"]
     out.mkdir(parents=True, exist_ok=True)
     (out / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
@@ -106,7 +120,7 @@ def train(cfg: dict) -> Path:
     kind = batch_kind(cfg["model"], cfg["batch"]["context_k"])
     model = build_model(cfg["model"]).to(device)
     print(f"[train] {cfg['name']}: {n_params(model) / 1e6:.2f}M params, {kind} batches, device={device}, "
-          f"train={train_store.n_games:,} games / {train_store.n_positions:,} positions", flush=True)
+          f"amp={str(amp).replace('torch.', '')}, train={train_store.n_games:,} games / {train_store.n_positions:,} positions", flush=True)
 
     bs = cfg["batch"]["size"]
     n_units = train_store.n_games if kind == "game" else train_store.n_positions
@@ -147,9 +161,10 @@ def train(cfg: dict) -> Path:
             mask = batch["tgt"] != PAD
             n = int(mask.sum())
             opt.zero_grad(set_to_none=True)
-            (loss / n).backward()
+            scaler.scale(loss / n).backward()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), o["grad_clip"])
-            opt.step(); sched.step()
+            scaler.step(opt); scaler.update(); sched.step()
             state["step"] += 1
             hit = int((logits.argmax(-1)[mask] == batch["tgt"][mask]).sum())
             ep_loss += loss.item(); ep_n += n; ep_hit += hit
