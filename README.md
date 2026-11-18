@@ -4,6 +4,8 @@ Evan Leong and Nemai Anand
 
 We train an LSTM on Lichess games to predict a player's next chess move from the move history, compare it against models that only see the current board, and test whether a model plays like the rating band it was trained on.
 
+**Results so far: [RESULTS.md](RESULTS.md).**
+
 ## Setup
 
 ```bash
