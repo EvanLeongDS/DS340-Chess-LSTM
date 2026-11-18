@@ -1,0 +1,26 @@
+#!/bin/bash -l
+# Experiment 2 from runs that already exist: for each architecture, the 1200 run (runs/<arch>)
+# and the 2200 run (runs/<arch>_2200) both score the mixed-rating test set and each other's
+# test set, then the rating-band comparison is drawn.
+#   qsub -P <project> scc/exp2.qsub board_cnn hybrid lstm
+# Output: figures/rating_band/<arch>/, and [predict] lines in the log for the cross-band table.
+#$ -N chess_exp2
+#$ -l h_rt=06:00:00
+#$ -l gpus=1
+#$ -l gpu_c=7.0
+#$ -pe omp 8
+#$ -cwd
+#$ -j y
+#$ -o logs/
+source scc/env.sh
+set -e
+for ARCH in "${@:?architectures, e.g. board_cnn hybrid lstm}"; do
+  LOW=runs/$ARCH; HIGH=runs/${ARCH}_2200
+  for R in $LOW $HIGH; do
+    [ -f $R/pred_mixed_test.parquet ] || python -m chesslstm.eval.predict --run $R --band mixed
+  done
+  [ -f $LOW/pred_2200_test.parquet ] || python -m chesslstm.eval.predict --run $LOW --band 2200
+  [ -f $HIGH/pred_1200_test.parquet ] || python -m chesslstm.eval.predict --run $HIGH --band 1200
+  python -m chesslstm.eval.rating_band --data data/processed/mixed/test --low $LOW --high $HIGH \
+    --out figures/rating_band/$ARCH
+done
