@@ -228,5 +228,6 @@ __marimo__/
 *.zst
 *.npz
 *.pt
+*.tar.gz
 logs/*
 !logs/.gitkeep

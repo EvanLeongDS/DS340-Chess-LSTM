@@ -1,9 +1,10 @@
-"""Figures for RESULTS.md, drawn from results/test_top1.csv.
+"""Figures for RESULTS.md.
 
     python scripts/results_figures.py
 
-The CSV holds the test-set accuracies printed by chesslstm.eval.predict at the end of each
-training job ([predict] lines in logs/chess_train.o* and logs/chess_exp2.o* on SCC).
+Reads results/final/all_runs.csv when it exists (written by `python -m chesslstm.eval.final`,
+see README), and otherwise results/test_top1.csv, the test-set accuracies copied by hand from
+the [predict] lines of the first SCC job logs.
 """
 from pathlib import Path
 
@@ -20,20 +21,33 @@ RANDOM_LEGAL_1200 = 0.072  # mean of 1/num_legal over the 1200 test positions (r
 INPUT_COLOR = {"board": plots.SERIES[0], "history": plots.SERIES[1], "board+history": plots.SERIES[2],
                "none": plots.MUTED}
 LABELS = {"baseline_unigram": "Most common move", "baseline_book": "Opening book", "board_mlp": "Board MLP",
-          "board_cnn": "Board CNN", "lstm": "LSTM", "gru": "GRU", "hybrid": "Hybrid (board + LSTM)"}
+          "board_cnn": "Board CNN", "lstm": "LSTM", "gru": "GRU", "transformer": "Transformer",
+          "hybrid": "Hybrid (board + LSTM)"}
 pct = mticker.PercentFormatter(1.0, decimals=0)
 
 
-def experiment1(df: pd.DataFrame) -> Path:
+def load_results() -> tuple[pd.DataFrame, float]:
+    """Columns model, input, train_band, test_set, top1_masked; and the random-legal-move accuracy on 1200."""
+    final = ROOT / "results" / "final" / "all_runs.csv"
+    if not final.exists():
+        return pd.read_csv(ROOT / "results" / "test_top1.csv", dtype={"test_set": str}), RANDOM_LEGAL_1200
+    df = pd.read_csv(final, dtype={"test_set": str})
+    df = df[df.history == "intact"]
+    df = df.assign(model=df.run.str.replace(r"^(baseline_\w+?)_\d+$", r"\1", regex=True),
+                   train_band=pd.to_numeric(df.train_band, errors="coerce"), top1_masked=df.top1_m)
+    return df, float(df.loc[df.test_set == "1200", "random_top1"].mean())
+
+
+def experiment1(df: pd.DataFrame, random_legal: float) -> Path:
     d = df[(df.test_set == "1200") & (df.train_band == 1200) & df.model.isin(LABELS)]
     d = d.sort_values("top1_masked")
-    fig, ax = plt.subplots(figsize=(7.4, 3.9))
+    fig, ax = plt.subplots(figsize=(7.4, 0.9 + 0.43 * len(d)))
     y = range(len(d))
     ax.barh(y, d.top1_masked, height=0.66, color=[INPUT_COLOR[i] for i in d.input])
     for yi, v in zip(y, d.top1_masked):
         ax.text(v + 0.006, yi, f"{v:.1%}", va="center", fontsize=9, color=plots.INK2)
-    ax.axvline(RANDOM_LEGAL_1200, color=plots.INK2, linestyle="--", linewidth=1.2)
-    ax.text(RANDOM_LEGAL_1200 + 0.004, len(d) - 0.45, "random legal move", fontsize=8, color=plots.INK2)
+    ax.axvline(random_legal, color=plots.INK2, linestyle="--", linewidth=1.2)
+    ax.text(random_legal + 0.004, len(d) - 0.45, "random legal move", fontsize=8, color=plots.INK2)
     ax.set_yticks(list(y), [LABELS[m] for m in d.model])
     ax.xaxis.set_major_formatter(pct)
     ax.set_xlim(0, 0.56)
@@ -69,6 +83,6 @@ def experiment2(df: pd.DataFrame) -> Path:
 
 
 if __name__ == "__main__":
-    df = pd.read_csv(ROOT / "results" / "test_top1.csv", dtype={"test_set": str})
-    for path in (experiment1(df), experiment2(df)):
+    results, random_legal = load_results()
+    for path in (experiment1(results, random_legal), experiment2(results)):
         print("wrote", path.relative_to(ROOT))

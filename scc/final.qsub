@@ -1,0 +1,15 @@
+#!/bin/bash -l
+# Build every table and figure from the runs that exist (CPU only).
+#   qsub -P <project> scc/final.qsub
+#   qsub -P <project> scc/final.qsub --only context shuffle      # extra arguments go to chesslstm.eval.final
+# Output: results/final/ (README.md has every table; STATUS.md lists runs that are still missing)
+#         and chess_checkpoints.tar.gz (models for the terminal demo).
+# Safe to rerun at any time: runs that are not finished are skipped and listed in STATUS.md.
+#$ -N chess_final
+#$ -l h_rt=06:00:00
+#$ -pe omp 8
+#$ -cwd
+#$ -j y
+#$ -o logs/
+source scc/env.sh
+python -m chesslstm.eval.final "$@"

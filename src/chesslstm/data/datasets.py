@@ -12,6 +12,8 @@ Three kinds of batch:
     game_batches      whole games, T = longest game in the batch (sequence models, full history)
     position_batches  single positions, T = 1 (board-only models)
     window_batches    last-k history, T = k+1, loss only on the final step (context-length runs)
+
+prefix_batch scores chosen positions of whole-game models one row at a time (shuffle ablation).
 """
 from __future__ import annotations
 
@@ -168,6 +170,30 @@ def window_batch(store: GameStore, p: np.ndarray, k: int, game_of: np.ndarray) -
     return {"inp": inp, "tgt": tgt, "pos": pos,
             "boards": np.where(valid[:, :, None], store.boards[safe], 0),
             "flags": np.where(valid[:, :, None], store.flags[safe], 0)}
+
+
+def prefix_batch(store: GameStore, p: np.ndarray, game_of: np.ndarray) -> dict:
+    """Whole history before each position p, laid out like the start of a training game.
+
+    Row = [BOS, m0, ..., m(t-1), PAD, ...] where t is the ply of p, with the target on step t
+    only. A model trained on whole games gets exactly the input it had in training up to that
+    move (window_batch would put padding in front, which such a model has never seen).
+    """
+    s = store.offsets[game_of[p]]
+    t = p - s
+    steps = np.arange(int(t.max()) + 1)[None, :]
+    mask = steps <= t[:, None]
+    idx = np.where(mask, s[:, None] + steps, 0)
+    inp = np.where(mask & (steps > 0), store.tokens[np.maximum(idx - 1, 0)], PAD)
+    inp[:, 0] = BOS
+    rows = np.arange(len(p))
+    tgt = np.zeros_like(inp)
+    tgt[rows, t] = store.tokens[p]
+    pos = np.full(inp.shape, -1, np.int64)
+    pos[rows, t] = p
+    return {"inp": inp, "tgt": tgt, "pos": pos,
+            "boards": np.where(mask[:, :, None], store.boards[idx], 0),
+            "flags": np.where(mask[:, :, None], store.flags[idx], 0)}
 
 
 def window_batches(store: GameStore, batch_size: int, k: int, device, shuffle: bool = False,

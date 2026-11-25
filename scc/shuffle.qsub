@@ -1,0 +1,25 @@
+#!/bin/bash -l
+# Shuffle ablation: score trained models with the move history reordered at test time.
+#   qsub -P <project> scc/shuffle.qsub                       # lstm gru transformer hybrid
+#   qsub -P <project> scc/shuffle.qsub lstm hybrid_k32       # chosen runs
+# Runs that are not trained yet are skipped. Every mode scores the same 50,000 test positions;
+# "none" is the true order, so the other modes are compared against it.
+# Output: runs/<name>/pred_<band>_test_<mode>.parquet (summarised by scc/final.qsub).
+#$ -N chess_shuffle
+#$ -l h_rt=04:00:00
+#$ -l gpus=1
+#$ -l gpu_c=7.0
+#$ -pe omp 8
+#$ -cwd
+#$ -j y
+#$ -o logs/
+source scc/env.sh
+set -e
+N=${N:-50000}
+[ $# -gt 0 ] || set -- lstm gru transformer hybrid
+for R in "$@"; do
+  if [ ! -f runs/$R/best.pt ]; then echo "[shuffle] runs/$R has no best.pt, skipped"; continue; fi
+  for MODE in none keep_last2 within_color reverse; do
+    python -m chesslstm.eval.predict --run runs/$R --shuffle $MODE --max-positions $N
+  done
+done
