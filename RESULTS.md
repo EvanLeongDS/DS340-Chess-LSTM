@@ -2,7 +2,7 @@
 
 Evan Leong and Nemai Anand, DS340, Fall 2026
 
-Results as of November 18, 2026. Every number here is a test-set result printed by `chesslstm.eval.predict` when a training job finished, collected in [results/test_top1.csv](results/test_top1.csv). Still to come: the context-length sweep for 1 to 32 moves, confidence intervals and slice figures for every model, and the player-level rating classification (see [Still to come](#still-to-come)).
+Results as of November 18, 2026. Every number here is a test-set result printed by `chesslstm.eval.predict` when a training job finished, collected in [results/test_top1.csv](results/test_top1.csv). Still to come: the context-length sweep for 1 to 32 moves, confidence intervals and slice figures for every model, the player-level rating classification, the shuffle ablation, the size sweeps and the Transformer. The code for all of these is in place and one command on SCC produces them (see [Still to come](#still-to-come)).
 
 ## Main findings
 
@@ -76,7 +76,7 @@ Each move is one token in UCI notation (`e2e4`), from a fixed vocabulary of all 
 - **Baselines:**
   - Random legal move is the expected accuracy of guessing uniformly among the legal moves.
   - The opening book plays the most frequent continuation seen at least 20 times in training, and otherwise falls back to the most common move.
-- **Not yet available:** the full metrics for the board MLP, GRU and hybrid come from report job 8753053, which hasn't been checked yet.
+- **Not yet available:** the full metrics for the board MLP, GRU and hybrid. The final job writes them to `results/final/exp1_1200/table.md` (see [Still to come](#still-to-come)).
 
 ### 2200-rated test games (820,893 positions)
 
@@ -143,13 +143,33 @@ Own-band advantage in percentage points:
 
 ## Still to come
 
-| Result | Produced by | Status |
+As of November 25 no result below has been produced or copied yet. One command on SCC runs what is left and gathers everything, including the jobs that finished earlier:
+
+```bash
+git pull
+bash scc/submit.sh ds340 rest
+```
+
+It submits the size sweeps and the Transformer (22 GPU jobs), then the shuffle ablation once all training jobs have ended, then a final job that writes every table and figure to `results/final/`. That job waits for all other jobs, so it also covers the context-length runs submitted on November 18.
+
+| Result | Produced by | Appears in |
 |---|---|---|
-| Full Experiment 1 tables with 95% confidence intervals (game-level bootstrap) for both bands | report jobs 8753053, 8753054 → `figures/1200/`, `figures/2200/` on SCC | finished, not yet copied here |
-| Accuracy by ply, game phase, number of legal moves, clock time and move type; history-gain heatmap (legal moves × ply) | same report jobs | finished, not yet copied here |
-| Player-level rating classification: accuracy, ROC-AUC, score against rating, moves needed | Experiment 2 job 8753057 → `figures/rating_band/*/summary.md` | finished, not yet copied here |
-| Hybrid with 1, 2, 4, 8, 16, 32 moves; LSTM with 16, 32 moves | context jobs 8753059–8753067 | running |
-| Shuffle ablation, model-size and data-size sweeps, Transformer | | not started |
+| Full Experiment 1 tables with 95% confidence intervals (game-level bootstrap) for both bands; accuracy by ply, game phase, number of legal moves, clock time and move type; history-gain heatmap | final job, from existing runs | `results/final/exp1_1200/`, `exp1_2200/` |
+| Player-level rating classification: accuracy, ROC-AUC, score against rating, moves needed | final job, from the predictions of Experiment 2 job 8753057 | `results/final/exp2/` |
+| Hybrid with 0 to 32 moves of history; LSTM with 8, 16, 32 moves | context jobs 8753059–8753067, then the final job | `results/final/context/` |
+| Where history helps: hybrid with 32 moves against the same hybrid with none, by ply and number of legal moves | final job | `results/final/context/hybrid_slices/` |
+| LSTM against GRU against Transformer at matched size (5.2M, 5.4M, 5.8M parameters) | `transformer` stage | `results/final/exp1_1200/` |
+| Shuffle ablation on the LSTM, GRU, Transformer and hybrid | `shuffle` stage | `results/final/shuffle/` |
+| Model size (hidden units × layers, embedding size) and training-set size | `sizes` stage | `results/final/model_size/`, `embedding/`, `data_size/` |
+
+`results/final/STATUS.md` lists any run that did not finish, with the command to resubmit it. The context-length jobs have a 12-hour limit, and the longer contexts may need one resubmission.
+
+### How the shuffle ablation is scored
+
+- **Same positions for every ordering.** 50,000 test positions are sampled once. Each model scores them with the history in its true order and under three reorderings: each side's moves shuffled among themselves, everything shuffled except the last two plies, and reversed.
+- **The control is the unmodified model.** Each model gets the input layout it was trained on, so the true-order control gives exactly the predictions of the normal test run. A first version of this code padded the front of every history, which a model trained on whole games never sees. On a small test model that padding alone cut top-1 accuracy from 13.0% to 9.7% with no shuffling, so it was replaced before any ablation was run.
+- **Paired comparison.** The reported change is shuffled minus true order on the same positions, with a 95% interval from resampling games.
+- **Hybrid.** Only the move tokens are reordered. The hybrid still sees the true board at every step, so its ablation asks whether it uses the order of the move tokens at all.
 
 ## Reproducing these numbers
 
@@ -158,8 +178,8 @@ bash scc/submit.sh ds340 checkpoint      # board CNN and LSTM on 1200
 bash scc/submit.sh ds340 exp1            # board MLP, GRU, hybrid on 1200; CNN, LSTM, hybrid on 2200
 bash scc/submit.sh ds340 context         # context-length sweep
 qsub -P ds340 scc/exp2.qsub board_cnn hybrid lstm
-qsub -P ds340 scc/report.qsub 1200 board_cnn hybrid board_mlp lstm gru
-python scripts/results_figures.py        # the two figures on this page, from results/test_top1.csv
+bash scc/submit.sh ds340 rest            # size sweeps, Transformer, shuffle ablation, then results/final/
+python scripts/results_figures.py        # the two figures on this page
 ```
 
 See [README.md](README.md) for setup and the full pipeline.

@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-from ..data.datasets import GameStore, make_batches, window_batch, _to_torch
+from ..data.datasets import GameStore, make_batches, prefix_batch, window_batch, _to_torch
 from ..data.features import legal_mask, load_features
 from ..data.vocab import BOS, PAD, VOCAB_SIZE, WIN
 from ..models.baselines import OpeningBook, Unigram
@@ -67,7 +67,10 @@ class Collector:
 
 
 def shuffle_history(inp: np.ndarray, mode: str, rng: np.random.Generator) -> np.ndarray:
-    """Reorder the real move tokens in each row of a right-aligned history window."""
+    """Reorder the real move tokens in each row; padding and start markers stay where they are.
+
+    Only the move tokens move. A hybrid model still gets the true board at every step.
+    """
     out = inp.copy()
     for r in range(len(out)):
         idx = np.flatnonzero(out[r] > WIN)
@@ -101,11 +104,16 @@ def predict_model(model, cfg: dict, store: GameStore, split_dir: Path, device,
     if shuffle:  # one row per position, full (or last-k) history, reordered at test time
         rng = np.random.default_rng(0)
         order = np.arange(store.n_positions)
-        if max_positions and len(order) > max_positions:
+        if max_positions and len(order) > max_positions:  # first draw, so every mode scores the same positions
             order = np.sort(rng.choice(order, max_positions, replace=False))
-        game_of, kk = store.game_of, (int(k) if k is not None else int(store.lengths.max()))
-        for i in range(0, len(order), 256):
-            b = window_batch(store, order[i:i + 256], kk, game_of)
+        game_of = store.game_of
+        if k is None:  # whole-game model: rows of similar length together, to limit padding
+            order = order[np.argsort(store.ply[order], kind="stable")]
+        for i in range(0, len(order), 128):
+            p = order[i:i + 128]
+            # Each model gets the input layout it was trained on, so `--shuffle none` gives the
+            # same predictions as the plain run and the only change in the other modes is the order.
+            b = prefix_batch(store, p, game_of) if k is None else window_batch(store, p, int(k), game_of)
             b["inp"] = shuffle_history(b["inp"], shuffle, rng)
             run(_to_torch(b, device))
     else:
