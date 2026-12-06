@@ -4,7 +4,7 @@ Evan Leong and Nemai Anand
 
 We train an LSTM on Lichess games to predict a player's next chess move from the move history, compare it against models that only see the current board, and test whether a model plays like the rating band it was trained on.
 
-**Results so far: [RESULTS.md](RESULTS.md).**
+**Results: [RESULTS.md](RESULTS.md).** On 1200-rated games the board-only CNN predicts 47.5% of moves, the board-plus-history hybrid 46.1% and the history-only LSTM 37.0%; a random legal move is right 7.2% of the time. Every table and figure behind those numbers is in [results/final/](results/final/README.md).
 
 ## Setup
 
@@ -28,6 +28,7 @@ bash scc/setup.sh
 qsub -P ds340 scc/parse.qsub 2017-04 2017-05 2017-06 2017-07 2017-08
 
 # training jobs, grouped by stage: checkpoint, exp1, context, sizes, transformer
+# (to submit them before the data job has finished, run `export HOLD=chess_parse` first and `unset HOLD` after)
 bash scc/submit.sh ds340 checkpoint
 bash scc/submit.sh ds340 exp1
 bash scc/submit.sh ds340 context

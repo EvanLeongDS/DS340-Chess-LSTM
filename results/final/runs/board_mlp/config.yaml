@@ -1,0 +1,27 @@
+data:
+  root: data/processed
+  band: '1200'
+  max_train_games: null
+  max_val_games: 5000
+batch:
+  size: 2048
+  context_k: null
+optim:
+  lr: 0.001
+  weight_decay: 0.01
+  warmup_steps: 500
+  grad_clip: 1.0
+epochs: 10
+patience: 2
+seed: 0
+log_every: 100
+max_steps_per_epoch: null
+max_val_positions: 200000
+out_root: runs
+amp: auto
+name: board_mlp
+model:
+  type: board_mlp
+  hidden: 1024
+  layers: 2
+  dropout: 0.1

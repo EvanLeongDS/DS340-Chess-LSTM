@@ -15,7 +15,8 @@ set -e
 P=${1:?project name, e.g. ds340}; STAGE=${2:?stage}
 BEST=${BEST:-hybrid}          # architecture used for the optional exp2 stage
 GAMES=${GAMES:-}              # training games per band for the optional exp2 stage
-q() { echo "qsub $*"; qsub -P "$P" scc/train.qsub "$@"; }
+HOLD=${HOLD:-}                # job names the training jobs wait for, e.g. HOLD=chess_parse
+q() { echo "qsub $*"; qsub -P "$P" ${HOLD:+-hold_jid "$HOLD"} scc/train.qsub "$@"; }
 stage() {
   case $1 in
     checkpoint)

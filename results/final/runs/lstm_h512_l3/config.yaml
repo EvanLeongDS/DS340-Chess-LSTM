@@ -1,0 +1,28 @@
+data:
+  root: data/processed
+  band: '1200'
+  max_train_games: 50000
+  max_val_games: 5000
+batch:
+  size: 128
+  context_k: null
+optim:
+  lr: 0.001
+  weight_decay: 0.01
+  warmup_steps: 500
+  grad_clip: 1.0
+epochs: 10
+patience: 2
+seed: 0
+log_every: 100
+max_steps_per_epoch: null
+max_val_positions: 200000
+out_root: runs
+amp: auto
+name: lstm_h512_l3
+model:
+  type: lstm
+  emb: 256
+  hidden: 512
+  layers: 3
+  dropout: 0.2

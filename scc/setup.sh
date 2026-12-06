@@ -12,7 +12,8 @@ module load "$PYTHON_MODULE"
 [ -d "$PROJ/venv" ] || python -m venv "$PROJ/venv"
 source "$PROJ/venv/bin/activate"
 pip install --upgrade pip
-pip install torch                                        # default Linux wheel includes CUDA support
+# CUDA 12.6 build: the default wheel (CUDA 13) has no kernels for the V100 GPUs SCC often assigns
+pip install torch --index-url "${TORCH_INDEX:-https://download.pytorch.org/whl/cu126}"
 pip install -r requirements.txt
 pip install -e .
 source scc/env.sh
