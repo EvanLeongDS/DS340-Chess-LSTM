@@ -1,0 +1,27 @@
+data:
+  root: data/processed
+  band: '1200'
+  max_train_games: 10000
+  max_val_games: 5000
+batch:
+  size: 2048
+  context_k: null
+optim:
+  lr: 0.001
+  weight_decay: 0.01
+  warmup_steps: 500
+  grad_clip: 1.0
+epochs: 10
+patience: 2
+seed: 0
+log_every: 100
+max_steps_per_epoch: null
+max_val_positions: 200000
+out_root: runs
+amp: auto
+name: board_cnn_n10000
+model:
+  type: board_cnn
+  channels: 128
+  blocks: 6
+  head_channels: 32

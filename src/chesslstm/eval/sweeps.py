@@ -67,8 +67,8 @@ def sweep_plot(table: pd.DataFrame, x: str, path: Path, group: str | None = None
     for _, r in sub[full].iterrows():  # the unrestricted run of each model, as a reference line
         c = color.get(r.model, plots.MUTED)
         ax.axhline(r.top1_m, color=c, linestyle="--", linewidth=1.5)
-        ax.annotate(f"{r.run}, {'whole game' if x == 'context_k' else 'full setting'}", (1, r.top1_m),
-                    xycoords=("axes fraction", "data"), ha="right", va="bottom", fontsize=8, color=plots.INK2)
+        ax.annotate(f"{r.run}, {'whole game' if x == 'context_k' else 'full setting'}", (0.01, r.top1_m),
+                    xycoords=("axes fraction", "data"), ha="left", va="bottom", fontsize=8, color=plots.INK2)
     ticks = sorted(sub.loc[~full, x].unique())
     if x == "context_k":
         ax.set_xscale("symlog", linthresh=1)

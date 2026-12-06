@@ -1,8 +1,8 @@
-# Verification of the code, November 25, 2026
+# Verification of the code
 
-This page records what was run on a laptop on November 25 to check the code for the remaining stages (shuffle ablation, sweeps, Transformer, final results build, demo). It is not a results page. The project's real results are in [RESULTS.md](../RESULTS.md), and the experiments added on November 25 have not been run yet.
+This page records what was run on a laptop on November 25 to check the code for the remaining stages (shuffle ablation, sweeps, Transformer, final results build, demo). The full pipeline was then run on BU SCC on November 28 and 29; the last section records how that run went. This is not a results page: the results are in [RESULTS.md](../RESULTS.md).
 
-## Summary
+## Summary of the laptop checks, November 25
 
 | Check | Result |
 |---|---|
@@ -11,7 +11,7 @@ This page records what was run on a laptop on November 25 to check the code for 
 | Final results build on the smoke runs (`python -m chesslstm.eval.final`) | 13 of 13 steps done, 0 failed |
 | Shuffle-ablation control equals the normal predictions | exact on 4 of 4 models tested |
 | SCC job scripts (`scc/*.sh`, `scc/*.qsub`) | shell syntax valid; run names match the results build |
-| SCC job chaining (`-hold_jid`) | not tested: there is no scheduler on a laptop |
+| SCC job chaining (`-hold_jid`) | not tested on the laptop, which has no scheduler; it worked on SCC on November 28 (last section) |
 
 Environment: Apple M5 Pro, CPU only, Python 3.14.7, PyTorch 2.15.0, python-chess 1.11.2.
 
@@ -57,23 +57,31 @@ Before the fix on November 25, the control for the whole-game LSTM matched on 63
 | Sweeps and results build | 4 | setting overrides have the right types; results table, cross-band table and status page; sweep and shuffle figures |
 | SCC stages | 1 | `scc/submit.sh` submits exactly the runs the results build expects, and the final job waits for the others |
 
-## Results that exist today
+## Full run on BU SCC, November 28 and 29
 
-These are the November 18 numbers from [RESULTS.md](../RESULTS.md), unchanged. Top-1 accuracy with the legal-move mask, 1200-rated test games (1,509,212 positions).
+Everything was set up from scratch in a second SCC account and run end to end: data, 40 training runs, Experiment 2 scoring, the shuffle ablation and the final results build.
 
-| Model | Sees | Top-1 |
-|---|---|---|
-| Random legal move | | 7.2% |
-| Most common move | | 11.6% |
-| Opening book | | 15.6% |
-| LSTM | history | 37.0% |
-| GRU | history | 37.5% |
-| Board MLP | board | 40.3% |
-| Hybrid | board + history | 46.1% |
-| Board CNN | board | 47.5% |
+| Check | Result |
+|---|---|
+| Unit and leakage tests on SCC (`pytest`) | 36 of 36 passed |
+| Smoke test on a GPU node (Tesla V100) | passed |
+| Data job | the same number of games and positions in every split as the November 16–18 dataset |
+| Training runs | 40 of 40 finished |
+| Resuming a run | the hybrid with 32 moves of history hit the 12-hour limit after epoch 9; a second job resumed it and finished epoch 10 |
+| Job chaining (`-hold_jid`) | training waited for the data job; Experiment 2, the shuffle ablation and the final build each waited for the jobs before them |
+| Final results build (`chess_final`) | every step done, none failed ([STATUS.md](final/STATUS.md)) |
+| Agreement with the November 16–18 runs | all 24 repeated accuracies within 0.6 percentage points; 7 identical to four decimals |
 
-Each model also predicts its own rating band best: the own-band advantage is 4.5 to 9.4 percentage points across the board CNN, hybrid and LSTM.
+The November 16–18 accuracies are kept in [test_top1.csv](test_top1.csv). Every number in [RESULTS.md](../RESULTS.md) comes from the November 28 and 29 run, in [results/final/](final/README.md).
 
-## Results that do not exist yet
+Two problems came up and were fixed in the scripts:
 
-Context-length sweep beyond the two partial rows, shuffle ablation, model-size, embedding-size and training-set-size sweeps, the Transformer, confidence intervals and breakdown figures, and the player-level rating classification. `bash scc/submit.sh ds340 rest` on SCC runs what is left and writes everything to `results/final/` (see [RESULTS.md](../RESULTS.md#still-to-come)).
+- **PyTorch build.** The default wheel has no support for the V100 GPUs SCC often assigns, so `scc/setup.sh` now installs the CUDA 12.6 build.
+- **Queueing training behind the data job.** `scc/submit.sh` now takes `HOLD=chess_parse`, so the training jobs can be submitted before the data job has finished.
+
+One problem is not fixed in the scripts: the SCC login node has a 2 GB `/tmp`, which `pip install torch` fills. Running the setup with `TMPDIR` pointing at project space and `PIP_NO_CACHE_DIR=1` avoids it:
+
+```bash
+mkdir -p /projectnb/<project>/<user>/tmp
+TMPDIR=/projectnb/<project>/<user>/tmp PIP_NO_CACHE_DIR=1 bash scc/setup.sh
+```

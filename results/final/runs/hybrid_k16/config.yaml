@@ -1,0 +1,31 @@
+data:
+  root: data/processed
+  band: '1200'
+  max_train_games: null
+  max_val_games: 5000
+batch:
+  size: 1024
+  context_k: 16
+optim:
+  lr: 0.001
+  weight_decay: 0.01
+  warmup_steps: 500
+  grad_clip: 1.0
+epochs: 10
+patience: 2
+seed: 0
+log_every: 100
+max_steps_per_epoch: null
+max_val_positions: 200000
+out_root: runs
+amp: auto
+name: hybrid_k16
+model:
+  type: hybrid
+  emb: 128
+  hidden: 512
+  layers: 2
+  dropout: 0.2
+  channels: 64
+  blocks: 4
+  board_dim: 256
